@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AETHER SYSTEM | MASTER SINGULARITY</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&family=Space+Mono&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <style>
+        :root { --accent: #38bdf8; --bg: #050810; --card: rgba(255, 255, 255, 0.05); }
+        .theme-matrix { --accent: #00ff41; --bg: #000; }
+        .theme-cyber { --accent: #ff00ff; --bg: #0d0221; }
+        .theme-gold { --accent: #facc15; --bg: #1a1a00; }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: var(--bg); color: white; font-family: 'Space Mono', monospace; min-height: 100vh; overflow: hidden; transition: 0.5s; }
+
+        /* HUD & NAVIGATION */
+        .top-bar { display: flex; justify-content: space-around; padding: 10px; background: rgba(0,0,0,0.8); font-size: 10px; border-bottom: 1px solid #111; z-index: 1000; position: relative;}
+        .stat-val { color: var(--accent); font-weight: bold; }
+        nav { display: flex; background: rgba(0,0,0,0.9); border-bottom: 1px solid var(--accent); justify-content: center; z-index: 1000; position: relative;}
+        .nav-btn { padding: 15px 20px; border: none; background: transparent; color: white; cursor: pointer; font-family: 'Montserrat'; font-size: 10px; letter-spacing: 2px; transition: 0.3s; }
+        .nav-btn.active { color: var(--accent); border-bottom: 2px solid var(--accent); background: rgba(255,255,255,0.05); }
+
+        /* VIEWS */
+        .view { display: none; padding: 20px; height: calc(100vh - 100px); overflow-y: auto; }
+        .view.active { display: block; animation: fadeIn 0.4s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* STUDIO TOOLBAR */
+        .studio-layout { display: flex; flex-direction: column; align-items: center; gap: 15px; }
+        .toolbar { background: rgba(0,0,0,0.85); padding: 10px 20px; border-radius: 50px; display: flex; gap: 10px; border: 1px solid var(--accent); flex-wrap: wrap; justify-content: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .tool-btn { background: transparent; border: 1px solid rgba(255,255,255,0.2); color: white; padding: 6px 14px; border-radius: 20px; cursor: pointer; font-size: 11px; font-weight: bold; }
+        .tool-btn:hover { background: var(--accent); color: black; border-color: var(--accent); }
+        .canvas-container { box-shadow: 0 30px 60px rgba(0,0,0,0.8); border: 2px solid #333; }
+
+        /* NEON BLADE COMBAT */
+        #game-stage { position: relative; width: 800px; height: 400px; background: #000; margin: 0 auto; border: 2px solid var(--accent); cursor: crosshair; overflow: hidden; }
+        .virus-node { position: absolute; width: 30px; height: 30px; border: 2px solid #f87171; background: rgba(248, 113, 113, 0.2); pointer-events: none; }
+
+        /* MISSION LIST */
+        .mission-list { max-width: 800px; margin: 20px auto; display: flex; flex-direction: column; gap: 15px; }
+        .mission-card { background: var(--card); border: 1px solid rgba(255,255,255,0.1); padding: 20px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; transition: 0.3s; }
+        .mission-card.done { border-color: #2ecc71; opacity: 0.5; }
+        .reward-pill { background: var(--accent); color: black; padding: 4px 10px; border-radius: 20px; font-weight: bold; font-size: 10px; }
+
+        /* MARKET & HUB */
+        .grid-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; max-width: 1000px; margin: 40px auto; }
+        .card { background: var(--card); border: 1px solid rgba(255,255,255,0.1); padding: 30px; border-radius: 15px; text-align: center; cursor: pointer; transition: 0.3s; }
+        .card:hover { border-color: var(--accent); transform: translateY(-5px); }
+        .buy-btn { width: 100%; margin-top: 15px; padding: 10px; background: #2ecc71; border: none; font-weight: bold; cursor: pointer; border-radius: 5px; }
+        .buy-btn.owned { background: #333; color: #888; cursor: default; }
+
+        #toast { position: fixed; bottom: 20px; right: 20px; background: var(--accent); color: black; padding: 12px 25px; border-radius: 50px; font-weight: bold; display: none; z-index: 2000; box-shadow: 0 5px 15px rgba(0,0,0,0.4); }
+    </style>
+</head>
+<body id="mainBody">
+
+    <div id="toast">SYSTEM UPDATED</div>
+
+    <div class="top-bar">
+        <div>RANK: <span class="stat-val" id="top-rank">NOVICE</span></div>
+        <div>CREDITS: <span class="stat-val" id="top-credits">0</span> AC</div>
+        <div>SYNC: <span class="stat-val" id="top-xp">0</span> XP</div>
+    </div>
+
+    <nav>
+        <button class="nav-btn active" id="btn-hub" onclick="switchTab('hub')">HUB</button>
+        <button class="nav-btn" id="btn-studio" onclick="switchTab('studio')">STUDIO</button>
+        <button class="nav-btn" id="btn-combat" onclick="switchTab('combat')">COMBAT</button>
+        <button class="nav-btn" id="btn-missions" onclick="switchTab('missions')">MISSIONS</button>
+        <button class="nav-btn" id="btn-market" onclick="switchTab('market')">MARKET</button>
+    </nav>
+
+    <section id="hub" class="view active">
+        <h1 style="text-align:center; font-family:'Montserrat'; letter-spacing:10px; margin-top:40px;">AETHER TERMINAL</h1>
+        <div class="grid-layout">
+            <div class="card" onclick="switchTab('missions')">
+                <h3 style="color:var(--accent)">ACTIVE MISSIONS</h3>
+                <p id="hub-mission-status" style="margin-top:10px; font-size:12px; opacity:0.6;">0 Missions Pending</p>
+            </div>
+            <div class="card" onclick="switchTab('studio')">
+                <h3>PORTFOLIO STUDIO</h3>
+                <p style="font-size:10px; opacity:0.6; margin-top:10px;">The Anti-Canva Editor. Build your legacy.</p>
+            </div>
+            <div class="card" onclick="switchTab('combat')">
+                <h3>COMBAT SECTOR</h3>
+                <p style="font-size:10px; opacity:0.6; margin-top:10px;">Clear viruses to fund your upgrades.</p>
+            </div>
+        </div>
+    </section>
+
+    <section id="studio" class="view">
+        <div class="studio-layout">
+            <div class="toolbar">
+                <button class="tool-btn" onclick="addText()">+ TEXT</button>
+                <button class="tool-btn" onclick="document.getElementById('imgIn').click()">📸 PHOTO</button>
+                <input type="file" id="imgIn" style="display:none" onchange="uploadImage(event)">
+                <button class="tool-btn" onclick="changeLayer('up')">UP</button>
+                <button class="tool-btn" onclick="changeLayer('down')">DOWN</button>
+                <input type="color" id="colorP" onchange="changeColor(this.value)" style="width:30px; border:none; background:none; cursor:pointer;">
+                <button class="tool-btn" onclick="deleteObj()" style="color:#f87171">DEL</button>
+                <button class="tool-btn" onclick="saveCanvas()" style="color:#2ecc71">SAVE DESIGN</button>
+            </div>
+            <canvas id="mainCanvas"></canvas>
+        </div>
+    </section>
+
+    <section id="combat" class="view">
+        <div style="text-align:center; margin-bottom:15px;">
+            <h2>NEON BLADE SECTOR</h2>
+            <button class="tool-btn" id="startBtn" onclick="initCombat()">INITIALIZE BLADE</button>
+        </div>
+        <div id="game-stage"></div>
+    </section>
+
+    <section id="missions" class="view">
+        <h1 style="text-align:center;">PILOT OBJECTIVES</h1>
+        <div class="mission-list" id="mission-container"></div>
+    </section>
+
+    <section id="market" class="view">
+        <h1 style="text-align:center;">SYSTEM UPGRADES</h1>
+        <div class="grid-layout" id="market-container"></div>
+    </section>
+
+<script>
+    // --- GLOBAL DATA ---
+    let state = { 
+        credits: 100, xp: 0, rank: "NOVICE", 
+        totalSlices: 0, totalSaves: 0, 
+        unlocked: ['default'],
+        missions: [
+            { id: 1, title: "Designer Debut", desc: "Save 1 design in the Studio", req: 1, type: "saves", reward: 200, done: false },
+            { id: 2, title: "System Cleaner", desc: "Slice 25 viral nodes", req: 25, type: "slices", reward: 500, done: false },
+            { id: 3, title: "Elite Architect", desc: "Save 5 design iterations", req: 5, type: "saves", reward: 1000, done: false }
+        ]
+    };
+    let canvas, gameInt;
+
+    // --- SYSTEM CORE ---
+    function init() {
+        canvas = new fabric.Canvas('mainCanvas', { width: 800, height: 450, backgroundColor: '#ffffff' });
+        loadState();
+        renderMarket();
+    }
+
+    function saveState() {
+        state.canvasData = JSON.stringify(canvas.toJSON());
+        localStorage.setItem('AETHER_FINAL', JSON.stringify(state));
+        updateUI();
+    }
+
+    function loadState() {
+        const saved = localStorage.getItem('AETHER_FINAL');
+        if(saved) {
+            state = JSON.parse(saved);
+            if(state.canvasData) canvas.loadFromJSON(state.canvasData, canvas.renderAll.bind(canvas));
+        }
+        updateUI();
+        renderMissions();
+    }
+
+    function updateUI() {
+        // Handle Ranking
+        if(state.xp > 2000) state.rank = "LEGENDARY";
+        else if(state.xp > 1000) state.rank = "ELITE";
+        else if(state.xp > 500) state.rank = "PILOT";
+
+        document.getElementById('top-credits').innerText = state.credits;
+        document.getElementById('top-xp').innerText = state.xp;
+        document.getElementById('top-rank').innerText = state.rank;
+        document.getElementById('hub-mission-status').innerText = state.missions.filter(m => !m.done).length + " Missions Remaining";
+    }
+
+    function switchTab(id) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.getElementById('btn-' + id).classList.add('active');
+        if(id !== 'combat') clearInterval(gameInt);
+    }
+
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.innerText = msg; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 2000);
+    }
+
+    // --- STUDIO TOOLS ---
+    function addText() { canvas.add(new fabric.IText('Double Click', { left: 50, top: 50, fontFamily: 'Space Mono' })); }
+    function uploadImage(e) {
+        const reader = new FileReader();
+        reader.onload = (f) => fabric.Image.fromURL(f.target.result, (img) => { img.scaleToWidth(250); canvas.add(img).centerObject(img); });
+        reader.readAsDataURL(e.target.files[0]);
+    }
+    function changeLayer(dir) { 
+        const obj = canvas.getActiveObject(); 
+        if(obj) dir === 'up' ? canvas.bringForward(obj) : canvas.sendBackwards(obj); 
+    }
+    function changeColor(c) { const obj = canvas.getActiveObject(); if(obj) { obj.set('fill', c); canvas.renderAll(); } }
+    function deleteObj() { canvas.getActiveObjects().forEach(o => canvas.remove(o)); canvas.discardActiveObject().renderAll(); }
+    function saveCanvas() { 
+        state.totalSaves++; 
+        state.xp += 50;
+        checkMissions();
+        saveState();
+        showToast("DESIGN SAVED & ENCRYPTED");
+    }
+
+    // --- COMBAT ENGINE ---
+    function initCombat() {
+        const stage = document.getElementById('game-stage'); stage.innerHTML = '';
+        document.getElementById('startBtn').innerText = "BLADE ACTIVE";
+        gameInt = setInterval(() => {
+            const node = document.createElement('div');
+            node.className = 'virus-node';
+            node.style.left = Math.random()*770+'px'; node.style.top = Math.random()*370+'px';
+            node.onmouseover = () => { 
+                node.remove(); state.totalSlices++; state.credits += 5; state.xp += 2;
+                checkMissions(); updateUI();
+            };
+            stage.appendChild(node);
+            setTimeout(() => node.remove(), 1500);
+        }, 700);
+    }
+
+    // --- MISSION & MARKET LOGIC ---
+    function renderMissions() {
+        const container = document.getElementById('mission-container');
+        container.innerHTML = '';
+        state.missions.forEach(m => {
+            const prog = m.type === 'saves' ? state.totalSaves : state.totalSlices;
+            container.innerHTML += `
+                <div class="mission-card ${m.done ? 'done' : ''}">
+                    <div><h4>${m.title}</h4><p style="font-size:11px; opacity:0.6">${m.desc} (${prog}/${m.req})</p></div>
+                    <div class="reward-pill">${m.done ? 'COMPLETED' : m.reward + ' AC'}</div>
+                </div>`;
+        });
+    }
+
+    function checkMissions() {
+        state.missions.forEach(m => {
+            const prog = m.type === 'saves' ? state.totalSaves : state.totalSlices;
+            if(!m.done && prog >= m.req) {
+                m.done = true; state.credits += m.reward; state.xp += 200;
+                showToast("MISSION CLEAR: " + m.title);
+            }
+        });
+        renderMissions();
+    }
+
+    const themeList = [
+        { id: 'matrix', name: 'MATRIX GREEN', cost: 500, class: 'theme-matrix' },
+        { id: 'cyber', name: 'CYBER PINK', cost: 1000, class: 'theme-cyber' },
+        { id: 'gold', name: 'ROYAL GOLD', cost: 2500, class: 'theme-gold' }
+    ];
+
+    function renderMarket() {
+        const container = document.getElementById('market-container');
+        container.innerHTML = '';
+        themeList.forEach(t => {
+            const isOwned = state.unlocked.includes(t.id);
+            container.innerHTML += `
+                <div class="card">
+                    <h3>${t.name}</h3>
+                    <p style="font-size:11px; margin-top:5px;">OS UI OVERRIDE</p>
+                    <button class="buy-btn ${isOwned ? 'owned' : ''}" onclick="buyTheme('${t.id}', ${t.cost})">
+                        ${isOwned ? 'ACTIVATE' : t.cost + ' AC'}
+                    </button>
+                </div>`;
+        });
+    }
+
+    function buyTheme(id, cost) {
+        if(state.unlocked.includes(id)) {
+            document.body.className = themeList.find(t => t.id === id).class;
+            showToast("THEME ACTIVATED");
+        } else if(state.credits >= cost) {
+            state.credits -= cost; state.unlocked.push(id);
+            saveState(); renderMarket(); showToast("THEME UNLOCKED");
+        } else { showToast("INSUFFICIENT CREDITS"); }
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
